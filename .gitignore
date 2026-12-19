@@ -1,0 +1,8 @@
+﻿.vs/
+**/.vs/
+**/bin/
+**/obj/
+appsettings.Development.json
+node_modules/
+dist/
+.env
