@@ -61,10 +61,10 @@ public sealed class GeminiMusicRecommender : IGeminiMusicRecommender
         var configuredModel = _configuration["Gemini:Model"] ?? Environment.GetEnvironmentVariable("GEMINI_MODEL");
         var cachedModel = _cache.Get<string>(ActiveModelCacheKey);
         var candidateModels = new List<string>();
-        foreach (var m in new[] { cachedModel, configuredModel, "gemini-2.5-flash", "gemini-2.5-flash-lite" })
+        foreach (var m in new[] { cachedModel, configuredModel, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash" })
         {
             if (!string.IsNullOrWhiteSpace(m) &&
-                !m.Contains("tts", StringComparison.OrdinalIgnoreCase) &&
+                !IsExcludedModel(m) &&
                 !candidateModels.Contains(m, StringComparer.OrdinalIgnoreCase))
             {
                 candidateModels.Add(m);
@@ -220,6 +220,8 @@ public sealed class GeminiMusicRecommender : IGeminiMusicRecommender
                 return null;
             }
 
+            string? stableFlashModel = null;
+            string? previewFlashModel = null;
             string? firstGenerateModel = null;
             foreach (var modelEl in models.EnumerateArray())
             {
@@ -246,19 +248,40 @@ public sealed class GeminiMusicRecommender : IGeminiMusicRecommender
                     ? fullName["models/".Length..]
                     : fullName;
 
+                if (IsExcludedModel(shortName))
+                {
+                    continue;
+                }
+
                 firstGenerateModel ??= shortName;
                 if (shortName.Contains("flash", StringComparison.OrdinalIgnoreCase))
                 {
-                    return shortName;
+                    var isPreview = shortName.Contains("preview", StringComparison.OrdinalIgnoreCase) ||
+                                    shortName.Contains("exp", StringComparison.OrdinalIgnoreCase);
+
+                    if (!isPreview && stableFlashModel is null)
+                    {
+                        stableFlashModel = shortName;
+                    }
+                    else if (isPreview && previewFlashModel is null)
+                    {
+                        previewFlashModel = shortName;
+                    }
                 }
             }
 
-            return firstGenerateModel;
+            return stableFlashModel ?? previewFlashModel ?? firstGenerateModel;
         }
         catch
         {
             return null;
         }
+    }
+
+    private static bool IsExcludedModel(string modelName)
+    {
+        string[] excludedTokens = ["tts", "image", "audio", "embedding", "robotics", "computer-use", "live", "transcribe"];
+        return excludedTokens.Any(token => modelName.Contains(token, StringComparison.OrdinalIgnoreCase));
     }
 
     private static string? ExtractGoogleError(string body)
