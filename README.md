@@ -1,24 +1,24 @@
-# VibeDeck — AI Müzik Kartları
+# VibeDeck — AI Music Cards
 
-Kullanıcının ruh halini veya senaryosunu (prompt) alıp **Gemini AI** ile 4 şarkı seçen, **iTunes Search API** üzerinden gerçek kapak görselleri ve 30 saniyelik önizleme seslerini çeken ve bunları **desteden dağıtır gibi** animasyonlu kartlarla sunan müzik keşif uygulaması.
+An AI-powered music discovery app that takes a mood or scenario prompt, asks **Gemini AI** to curate 4 matching songs, enriches them with high-resolution album artwork and 30-second audio previews via the **iTunes Search API**, and deals them onto the screen with card-dealing animations.
 
-## Özellikler
+## Features
 
-- **Prompt Bazlı Keşif:** *"Gece arabada giderken dinlemelik synthwave"* gibi doğal dil promptları ve hazır vibe etiketleri.
-- **Kart Dağıtma Animasyonu:** `framer-motion` ile sıralı (`stagger`) ve yaylı (`spring`) kart açılış / çıkış efektleri.
-- **Gerçek Kapak & 30 sn Önizleme:** iTunes Search API ile `600x600bb` kapak görselleri, tek tıkla 30 saniyelik ses önizlemesi ve dış dinleme bağlantısı (`IMemoryCache` önbellekli).
-- **Gemini AI + Akıllı Yedek:** `Gemini:ApiKey` / `GEMINI_API_KEY` üzerinden öneri üretir. Sabit model adları 404 dönerse `/v1beta/models` listesinden aktif bir `flash` modelini otomatik seçer; anahtar yoksa veya API hata verirse demo havuzuyla çalışmaya devam eder ve hata sebebini arayüzde gösterir.
-- **Reroll & Paywall Sistemi:** `X-Client-Id` (veya IP) bazlı **3 ücretsiz reroll** hakkı. Hak bitince `402 Payment Required` döner ve Pro yükseltme modalı açılır.
+- **Prompt-Based Discovery:** Natural-language mood/activity prompts (plus quick-pick vibe chips).
+- **Card-Dealing Animations:** Staggered spring animations powered by `framer-motion` when dealing and rerolling decks.
+- **Real Artwork & 30s Previews:** Fetches `600x600bb` album covers, 30-second audio preview clips, and external listening links from the iTunes Search API (cached via `IMemoryCache`).
+- **Gemini AI with Smart Fallback:** Uses `Gemini:ApiKey` / `GEMINI_API_KEY`. If the configured model names return `404`, it dynamically queries `/v1beta/models` for an active `flash` model. If no key is set or the API fails, it falls back to a curated demo pool and surfaces the exact error reason in the UI.
+- **Reroll & Paywall Flow:** Tracks **3 free rerolls** per client (`X-Client-Id` header or IP). Returns `402 Payment Required` when exhausted and opens a Pro upgrade modal (demo).
 
-## Teknoloji Yığını
+## Tech Stack
 
-| Katman | Teknolojiler |
+| Layer | Technologies |
 | --- | --- |
 | **Backend (`api/`)** | ASP.NET Core Web API (.NET 10), Docker, Gemini API, iTunes Search API, `IMemoryCache` |
 | **Frontend (`web/`)** | React 19, TypeScript, Vite, Tailwind CSS v4, Framer Motion, Lucide React |
-| **Deploy** | Render (Backend / Docker), Netlify (Frontend) |
+| **Deployment** | Render (Backend / Docker), Netlify (Frontend) |
 
-## Proje Yapısı
+## Project Structure
 
 ```text
 VibeDeck/
@@ -47,33 +47,33 @@ VibeDeck/
     └── vite.config.ts
 ```
 
-## API Endpointleri
+## API Endpoints
 
-| Metot | Yol | Açıklama |
+| Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Render health check (`{ status: "ok" }`) |
-| `GET` | `/api/discover/quota` | Kullanıcının kalan reroll hakkını ve Pro durumunu döner |
-| `POST` | `/api/discover` | Prompt'a göre 4 şarkılık ilk desteyi döndürür |
-| `POST` | `/api/discover/reroll` | Önceki şarkıları hariç tutarak yeni deste çeker (3 hak sonrası `402`) |
-| `POST` | `/api/discover/upgrade` | Demo amaçlı Pro plana geçirir |
-| `POST` | `/api/discover/reset-quota` | Demo amaçlı reroll hakkını 3'e sıfırlar |
+| `GET` | `/api/discover/quota` | Returns remaining reroll quota and Pro status |
+| `POST` | `/api/discover` | Deals an initial 4-card deck for a prompt |
+| `POST` | `/api/discover/reroll` | Deals a fresh deck excluding previous tracks (`402` after 3 free rerolls) |
+| `POST` | `/api/discover/upgrade` | Upgrades the client to Pro (demo) |
+| `POST` | `/api/discover/reset-quota` | Resets the client's reroll quota back to 3 (demo) |
 
-## Local Kurulum
+## Local Setup
 
 ### 1. Backend (`http://localhost:5080`)
 
-API key'ini GitHub'a gitmemesi için `.gitignore`'da bulunan `api/appsettings.Development.json` dosyasına ekle:
+Add your Gemini API key to `api/appsettings.Development.json` (gitignored so it never gets committed):
 
 ```json
 {
   "Gemini": {
-    "ApiKey": "BURAYA_GEMINI_API_KEY",
+    "ApiKey": "YOUR_GEMINI_API_KEY",
     "Model": "gemini-2.0-flash"
   }
 }
 ```
 
-Ardından API'yi başlat:
+Then start the API:
 
 ```powershell
 dotnet run --project api\VibeDeck.Api.csproj
@@ -87,25 +87,25 @@ npm install
 npm run dev
 ```
 
-Localde `VITE_API_URL` tanımlı değilken `web/vite.config.ts` içindeki proxy `/api` isteklerini otomatik olarak `http://localhost:5080` adresine yönlendirir.
+When `VITE_API_URL` is unset locally, `web/vite.config.ts` proxies `/api` requests directly to `http://localhost:5080`.
 
-## Yayınlama (Render + Netlify)
+## Deployment (Render + Netlify)
 
 ### Render (Backend)
 - **Root Directory:** `api`
 - **Runtime:** `Docker`
 - **Health Check Path:** `/health`
 - **Environment Variables:**
-  - `Gemini__ApiKey` = *(Google AI Studio API key)*
-  - `CORS_ORIGINS` = `https://senin-siten.netlify.app` *(birden fazlaysa virgülle ayır)*
+  - `Gemini__ApiKey` = *(your Google AI Studio API key)*
+  - `CORS_ORIGINS` = `https://your-site.netlify.app` *(comma-separated for multiple origins)*
 
 ### Netlify (Frontend)
 - **Base directory:** `web`
 - **Build command:** `npm run build`
 - **Publish directory:** `dist`
 - **Environment Variables:**
-  - `VITE_API_URL` = `https://vibedeck-18uw.onrender.com` *(sondaki `/` olmadan)*
+  - `VITE_API_URL` = `https://vibedeck-18uw.onrender.com` *(without trailing `/`)*
 
-## Notlar
+## Notes
 
-- Reroll kotaları şu an `InMemoryRerollQuotaService` ile RAM'de tutulur; sunucu yeniden başladığında veya Render Free plan uyuyup uyandığında sayaçlar sıfırlanır. Kalıcı kullanıcı takibi için EF Core + PostgreSQL/SQLite ile değiştirilebilir.
+- Reroll quotas are currently stored in memory via `InMemoryRerollQuotaService`, so counters reset on server restart (or when a Render Free instance wakes from sleep). Swap it with EF Core + PostgreSQL/SQLite for persistent user accounts.
