@@ -5,6 +5,10 @@ An AI-powered music discovery app that takes a mood or scenario prompt, asks **G
 ## Live Demo
 https://vibedecker.netlify.app/
 
+#ScreenShots
+<img width="1920" height="872" alt="Ekran görüntüsü 2026-12-20 191604" src="https://github.com/user-attachments/assets/181ef8e2-0607-4f08-98f5-88847978334a" />
+
+
 ## Features
 
 - **Prompt-Based Discovery:** Natural-language mood/activity prompts (plus quick-pick vibe chips).
