@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Caching.Memory;
 using VibeDeck.Api.Models;
 
 namespace VibeDeck.Api.Services;
@@ -15,6 +16,9 @@ public interface IGeminiMusicRecommender
 
 public sealed class GeminiMusicRecommender : IGeminiMusicRecommender
 {
+    private const string ActiveModelCacheKey = "gemini:active_model";
+    private static readonly TimeSpan ActiveModelCacheDuration = TimeSpan.FromHours(6);
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -22,15 +26,18 @@ public sealed class GeminiMusicRecommender : IGeminiMusicRecommender
 
     private readonly HttpClient _httpClient;
     private readonly IConfiguration _configuration;
+    private readonly IMemoryCache _cache;
     private readonly ILogger<GeminiMusicRecommender> _logger;
 
     public GeminiMusicRecommender(
         HttpClient httpClient,
         IConfiguration configuration,
+        IMemoryCache cache,
         ILogger<GeminiMusicRecommender> logger)
     {
         _httpClient = httpClient;
         _configuration = configuration;
+        _cache = cache;
         _logger = logger;
     }
 
@@ -51,11 +58,14 @@ public sealed class GeminiMusicRecommender : IGeminiMusicRecommender
             return (GetFallbackRecommendations(prompt, excludeTracks), true, "Gemini API key tanımlı değil.");
         }
 
-        var configuredModel = _configuration["Gemini:Model"];
+        var configuredModel = _configuration["Gemini:Model"] ?? Environment.GetEnvironmentVariable("GEMINI_MODEL");
+        var cachedModel = _cache.Get<string>(ActiveModelCacheKey);
         var candidateModels = new List<string>();
-        foreach (var m in new[] { configuredModel, "gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.5-flash", "gemini-flash-latest" })
+        foreach (var m in new[] { cachedModel, configuredModel, "gemini-2.5-flash", "gemini-2.5-flash-lite" })
         {
-            if (!string.IsNullOrWhiteSpace(m) && !candidateModels.Contains(m, StringComparer.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(m) &&
+                !m.Contains("tts", StringComparison.OrdinalIgnoreCase) &&
+                !candidateModels.Contains(m, StringComparer.OrdinalIgnoreCase))
             {
                 candidateModels.Add(m);
             }
@@ -97,7 +107,13 @@ public sealed class GeminiMusicRecommender : IGeminiMusicRecommender
             var (tracks, error, isNotFound) = await TryCallModelAsync(model, apiKey, payload, cancellationToken);
             if (tracks is { Count: > 0 })
             {
+                _cache.Set(ActiveModelCacheKey, model, ActiveModelCacheDuration);
                 return (tracks, false, null);
+            }
+
+            if (isNotFound && string.Equals(model, cachedModel, StringComparison.OrdinalIgnoreCase))
+            {
+                _cache.Remove(ActiveModelCacheKey);
             }
 
             lastError = error;
@@ -115,6 +131,7 @@ public sealed class GeminiMusicRecommender : IGeminiMusicRecommender
             var (tracks, error, _) = await TryCallModelAsync(discoveredModel, apiKey, payload, cancellationToken);
             if (tracks is { Count: > 0 })
             {
+                _cache.Set(ActiveModelCacheKey, discoveredModel, ActiveModelCacheDuration);
                 return (tracks, false, null);
             }
 
