@@ -2,6 +2,9 @@
 
 An AI-powered music discovery app that takes a mood or scenario prompt, asks **Gemini AI** to curate 4 matching songs, enriches them with high-resolution album artwork and 30-second audio previews via the **iTunes Search API**, and deals them onto the screen with card-dealing animations.
 
+## Live Demo
+https://vibedecker.netlify.app/
+
 ## Features
 
 - **Prompt-Based Discovery:** Natural-language mood/activity prompts (plus quick-pick vibe chips).
