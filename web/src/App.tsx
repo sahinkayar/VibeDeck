@@ -1,34 +1,32 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Crown, RefreshCw, RotateCcw, Search, Sparkles } from 'lucide-react';
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Crown, RefreshCw, RotateCcw, Search, Sparkles } from "lucide-react";
 import {
   discoverTracks,
   fetchQuota,
   rerollTracks,
   resetQuota,
   upgradeToPro,
-} from './api';
-import { MusicCard } from './components/MusicCard';
-import { PaywallModal } from './components/PaywallModal';
-import { QuotaStatus, RerollLimitError, TrackCard } from './types';
+} from "./api";
+import { MusicCard } from "./components/MusicCard";
+import { PaywallModal } from "./components/PaywallModal";
+import { QuotaStatus, RerollLimitError, TrackCard } from "./types";
 
 const QUICK_PROMPTS = [
-  'Gece arabada giderken dinlemelik melankolik synthwave',
-  'Sporda gaza getirecek sert rap ve rock',
-  'Yağmurlu günde kahve içerken sakin indie',
-  'Arkadaşlarla yol gezisi için enerjik Türkçe pop/rock',
+  "Gece arabada giderken dinlemelik melankolik synthwave",
+  "Sporda gaza getirecek sert rap ve rock",
+  "Yağmurlu günde kahve içerken sakin indie",
+  "Arkadaşlarla yol gezisi için enerjik Türkçe pop/rock",
 ];
 
 export default function App() {
-  const [prompt, setPrompt] = useState('');
-  const [activePrompt, setActivePrompt] = useState('');
+  const [prompt, setPrompt] = useState("");
+  const [activePrompt, setActivePrompt] = useState("");
   const [cards, setCards] = useState<TrackCard[]>([]);
   const [deckKey, setDeckKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [rerolling, setRerolling] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [usedFallback, setUsedFallback] = useState(false);
-  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
 
   const [quota, setQuota] = useState<QuotaStatus>({
     remainingRerolls: 3,
@@ -40,7 +38,13 @@ export default function App() {
 
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-
+  const LOADING_STEPS = [
+    "Sunucu ve AI hazırlanıyor...",
+    "Vibe analiz ediliyor...",
+    "Şarkılar seçiliyor...",
+    "Kapaklar ve 30 sn önizlemeler getiriliyor...",
+  ];
+  const [loadingStep, setLoadingStep] = useState(0);
   useEffect(() => {
     fetchQuota()
       .then(setQuota)
@@ -52,7 +56,20 @@ export default function App() {
       audioRef.current?.pause();
     };
   }, []);
+  useEffect(() => {
+    if (!loading && !rerolling) {
+      setLoadingStep(0);
+      return;
+    }
 
+    const interval = setInterval(() => {
+      setLoadingStep((prev) =>
+        prev < LOADING_STEPS.length - 1 ? prev + 1 : prev,
+      );
+    }, 2500);
+
+    return () => clearInterval(interval);
+  }, [loading, rerolling]);
   const stopAudio = () => {
     if (audioRef.current) {
       audioRef.current.pause();
@@ -91,15 +108,13 @@ export default function App() {
       const data = await discoverTracks(clean);
       setCards(data.cards);
       setDeckKey((k) => k + 1);
-      setUsedFallback(data.usedFallback);
-      setFallbackReason(data.fallbackReason ?? null);
       setQuota({
         remainingRerolls: data.remainingRerolls,
         maxFreeRerolls: data.maxFreeRerolls,
         isPro: data.isPro,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Şarkılar getirilemedi.');
+      setError(err instanceof Error ? err.message : "Şarkılar getirilemedi.");
     } finally {
       setLoading(false);
     }
@@ -127,8 +142,6 @@ export default function App() {
       const data = await rerollTracks(activePrompt, exclude);
       setCards(data.cards);
       setDeckKey((k) => k + 1);
-      setUsedFallback(data.usedFallback);
-      setFallbackReason(data.fallbackReason ?? null);
       setQuota({
         remainingRerolls: data.remainingRerolls,
         maxFreeRerolls: data.maxFreeRerolls,
@@ -139,7 +152,7 @@ export default function App() {
         setQuota(err.quota);
         setPaywallOpen(true);
       } else {
-        setError(err instanceof Error ? err.message : 'Reroll başarısız oldu.');
+        setError(err instanceof Error ? err.message : "Reroll başarısız oldu.");
       }
     } finally {
       setRerolling(false);
@@ -171,7 +184,9 @@ export default function App() {
             <Sparkles className="h-5 w-5 text-white" />
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-white">VibeDeck</h1>
+            <h1 className="text-lg font-bold tracking-tight text-white">
+              VibeDeck
+            </h1>
             <p className="text-xs text-zinc-400">AI Müzik Kartları</p>
           </div>
         </div>
@@ -183,7 +198,7 @@ export default function App() {
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-zinc-200">
-              Ücretsiz Reroll:{' '}
+              Ücretsiz Reroll:{" "}
               <strong className="text-violet-300">
                 {quota.remainingRerolls}/{quota.maxFreeRerolls}
               </strong>
@@ -207,7 +222,8 @@ export default function App() {
           Modunu yaz, AI kartları dağıtsın.
         </h2>
         <p className="mt-2.5 text-sm text-zinc-400">
-          Ruh haline göre 4 şarkı kartı çek, 30 saniye dinle, beğenmezsen reroll at.
+          Ruh haline göre 4 şarkı kartı çek, 30 saniye dinle, beğenmezsen reroll
+          at.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6">
@@ -225,7 +241,7 @@ export default function App() {
               disabled={loading || !prompt.trim()}
               className="shrink-0 cursor-pointer rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {loading ? 'Dağıtılıyor...' : 'Kart Dağıt'}
+              {loading ? "Dağıtılıyor..." : "Kart Dağıt"}
             </button>
           </div>
         </form>
@@ -247,12 +263,6 @@ export default function App() {
           ))}
         </div>
 
-        {usedFallback && cards.length > 0 && (
-          <p className="mt-3 text-xs text-amber-400/80">
-            Demo AI modu aktif{fallbackReason ? ` (${fallbackReason})` : ''}
-          </p>
-        )}
-
         {error && (
           <p className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-300">
             {error}
@@ -260,10 +270,34 @@ export default function App() {
         )}
       </section>
 
-      {/* Cards Deck Table */}
       <main className="mt-10 flex flex-1 flex-col items-center justify-center">
         <AnimatePresence mode="wait">
-          {cards.length > 0 ? (
+          {loading || rerolling ? (
+            <motion.div
+              key="loading"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="w-full"
+            >
+              <p className="mb-5 text-center text-sm font-medium text-violet-300 animate-pulse">
+                {LOADING_STEPS[loadingStep]}
+              </p>
+              <div className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-[340px] w-full animate-pulse rounded-3xl border border-white/10 bg-zinc-900/70 p-4"
+                  >
+                    <div className="h-44 w-full rounded-2xl bg-white/10" />
+                    <div className="mt-4 h-4 w-3/4 rounded bg-white/10" />
+                    <div className="mt-2 h-3 w-1/2 rounded bg-white/5" />
+                    <div className="mt-6 h-10 w-full rounded-xl bg-white/10" />
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          ) : cards.length > 0 ? (
             <motion.div
               key={deckKey}
               className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
@@ -285,13 +319,14 @@ export default function App() {
               animate={{ opacity: 1 }}
               className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] px-8 py-14 text-center text-sm text-zinc-500"
             >
-              Yukarıya bir vibe yaz veya hazır etiketlerden birine tıkla, kartların masaya dağılsın.
+              Yukarıya bir vibe yaz veya hazır etiketlerden birine tıkla,
+              kartların masaya dağılsın.
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Reroll Bar */}
-        {cards.length > 0 && (
+        {cards.length > 0 && !loading && (
           <div className="mt-10 flex flex-col items-center gap-2">
             <button
               type="button"
@@ -299,8 +334,12 @@ export default function App() {
               disabled={rerolling || loading}
               className="inline-flex cursor-pointer items-center gap-2.5 rounded-2xl border border-white/15 bg-zinc-900 px-6 py-3.5 text-sm font-semibold text-white shadow-lg transition hover:border-violet-400/50 hover:bg-zinc-800 disabled:opacity-50"
             >
-              <RefreshCw className={`h-4 w-4 ${rerolling ? 'animate-spin' : ''}`} />
-              {rerolling ? 'Yeni kartlar taranıyor...' : 'Beğenmedim, Reroll At'}
+              <RefreshCw
+                className={`h-4 w-4 ${rerolling ? "animate-spin" : ""}`}
+              />
+              {rerolling
+                ? "Yeni kartlar taranıyor..."
+                : "Beğenmedim, Reroll At"}
               {!quota.isPro && (
                 <span className="rounded-full bg-violet-500/20 px-2.5 py-0.5 text-xs text-violet-300">
                   {quota.remainingRerolls}/{quota.maxFreeRerolls}
